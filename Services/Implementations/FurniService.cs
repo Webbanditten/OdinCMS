@@ -64,8 +64,9 @@ namespace KeplerCMS.Services.Implementations
 
         /// <summary>
         /// The furni bought most in the last 30 days, from purchase_log: paid catalogue and website purchases
-        /// for yourself. Gifts, purchases from staff pages and purchases by staff accounts (rank above 0) don't
-        /// count, nor do items handed out by housekeeping, rewards or vouchers (they never enter the log).
+        /// for yourself, by players and staff alike, from the pages every player can buy from. Gifts and
+        /// purchases from staff pages (furni players can't buy) don't count, nor do items handed out by
+        /// housekeeping, rewards or vouchers (they never enter the log).
         /// Posters count per catalogue item (each is its own product, though most share one definition) and show
         /// that poster's name and picture.
         /// </summary>
@@ -74,13 +75,11 @@ namespace KeplerCMS.Services.Implementations
             var since = DateTime.Now.AddDays(-30);
 
             var bought = await (from purchase in _context.PurchaseLog
-                                join buyer in _context.Users on purchase.UserId equals buyer.Id
                                 where purchase.CreatedAt >= since
                                       && (purchase.Kind == PurchaseLog.Catalogue || purchase.Kind == PurchaseLog.WebFurni)
                                       && purchase.Credits > 0
                                       && purchase.DefinitionId != null
                                       && (purchase.PageFuse == null || PurchaseLog.PlayerPageFuses.Contains(purchase.PageFuse.ToLower()))
-                                      && buyer.Rank == 0
                                 group purchase by new { purchase.DefinitionId, purchase.CatalogueItemId } into grouped
                                 select new { DefinitionId = grouped.Key.DefinitionId.Value, grouped.Key.CatalogueItemId, Purchases = grouped.Count() })
                                .ToListAsync();
