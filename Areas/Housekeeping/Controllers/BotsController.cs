@@ -6,6 +6,7 @@ using KeplerCMS.Services.Interfaces;
 using System;
 using System.Linq;
 using System.Net.Http;
+using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using KeplerCMS.Areas.Housekeeping.Models.Views;
@@ -214,12 +215,44 @@ namespace KeplerCMS.Areas.Housekeeping
             if (room == null) return NotFound();
             var model = _context.RoomModels.FirstOrDefault(m => m.ModelId == room.Model);
             if (model == null) return NotFound("No floor plan for " + room.Model);
-            var furni = _context.PublicItems.Where(p => p.RoomModel == room.Model)
-                .Select(p => new { p.X, p.Y, p.Sprite, p.Behaviour, p.Length, p.Width, p.Rotation }).ToList();
+            var furni = _context.PublicItems.Where(p => p.RoomModel == room.Model).OrderBy(p => p.Id)
+                .Select(p => new { p.X, p.Y, p.Z, p.Sprite, p.Behaviour, p.Length, p.Width, p.Rotation, top = p.TopHeight }).ToList();
             var bots = (await _botService.GetForRoom(roomId)).Where(b => b.Id != botId)
-                .Select(b => new { b.Id, b.Name, b.X, b.Y, walk = b.Walkspace }).ToList();
+                .Select(b => new { b.Id, b.Name, b.X, b.Y, look = b.StartLook, walk = b.Walkspace }).ToList();
             var rows = (model.Heightmap ?? "").Replace("\r", "").Replace("\n", "|").Split('|', StringSplitOptions.RemoveEmptyEntries);
-            return Json(new { model = room.Model, rows, door = new { x = model.DoorX, y = model.DoorY, z = model.DoorZ }, furni, bots });
+            return Json(new { model = room.Model, modelName = model.ModelName, rows, door = new { x = model.DoorX, y = model.DoorY, z = model.DoorZ }, furni, bots });
+        }
+
+        /// <summary>The room itself for the Place tab, drawn from its casts as the client draws it (the renderer's POST /room):
+        /// where its tiles are, and its picture in slices the bots can stand between.</summary>
+        [HousekeepingFilter(Fuse.fuse_bots)]
+        public async Task<IActionResult> Scene(int roomId)
+        {
+            var renderer = _configuration["keplercms:avatarRenderer:url"];
+            if (string.IsNullOrEmpty(renderer)) return StatusCode(503, "No avatar renderer (keplercms:avatarRenderer:url)");
+            var room = await _roomService.GetRoom(roomId);
+            var model = room == null ? null : _context.RoomModels.FirstOrDefault(m => m.ModelId == room.Model);
+            if (model == null || string.IsNullOrEmpty(room.Casts)) return NotFound();
+            // what Odin sends the client as the room's furniture (Item.serialise): not the invisible pieces, nor the ones
+            // that are ordinary furni; whole heights; a second number for extra_parameter
+            var items = _context.PublicItems.Where(p => p.RoomModel == room.Model).OrderBy(p => p.Id).ToList()
+                .Where(p => p.Sprite != null && !p.Sprite.Contains("queue_tile2"))
+                .Select(p => new { item = p, behaviour = (p.Behaviour ?? "").Split(',') })
+                .Where(p => !p.behaviour.Contains("invisible") && !p.behaviour.Contains("private_furniture"))
+                .Select(p => new { sprite = p.item.Sprite, x = p.item.X, y = p.item.Y, z = (int)p.item.Z, rotation = p.item.Rotation, extra = p.behaviour.Contains("extra_parameter") });
+            try
+            {
+                using var response = await Http.PostAsJsonAsync(renderer.TrimEnd('/') + "/room", new { casts = room.Casts, layout = model.ModelName, items });
+                var body = await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode) return StatusCode((int)response.StatusCode, body);
+                Response.Headers["Cache-Control"] = "private, max-age=300";
+                return Content(body, "application/json");
+            }
+            catch (Exception e)
+            {
+                _logger.LogWarning("Avatar renderer unreachable for a room picture: {Message}", e.Message);
+                return StatusCode(502, "The avatar renderer can't be reached");
+            }
         }
 
         /// <summary>A Habbo's look in the bot format (the renderer's /convert), to start a bot from it.</summary>

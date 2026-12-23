@@ -101,19 +101,35 @@
             <div class="be-panel" data-panel="place" hidden>
                 <div class="be-tools" id="bot-tools">
                     <button type="button" data-tool="stand" class="on">📍 Where it stands</button>
+                    <button type="button" data-turn="body" data-by="1" title="Turn it left">↺</button>
+                    <button type="button" data-turn="body" data-by="-1" title="Turn it right">↻</button>
+                    <span class="be-sep"></span>
                     <button type="button" data-tool="paint">🖌 Paint where it walks</button>
                     <button type="button" data-tool="erase">⌫ Erase</button>
+                    <button type="button" id="bot-undo" title="Undo (Ctrl or ⌘ + Z)" disabled>↶ Undo</button>
                     <span class="be-sep"></span>
-                    <span class="be-label">Walk around it</span>
+                    <span class="be-label">Walks up to</span>
                     <button type="button" data-radius="1">1</button>
                     <button type="button" data-radius="2">2</button>
                     <button type="button" data-radius="3">3</button>
-                    <button type="button" data-radius="99">everywhere</button>
-                    <button type="button" id="bot-walk-clear">Clear</button>
+                    <button type="button" data-radius="5">5</button>
+                    <button type="button" data-radius="999">any</button>
+                    <span class="be-label">steps away</span>
+                    <button type="button" id="bot-walk-clear">Stays put</button>
                 </div>
-                <div class="be-map-wrap"><canvas id="bot-map"></canvas><div class="be-map-tip" id="bot-map-tip" hidden></div></div>
+                <div class="be-map-frame">
+                    <div class="be-map-wrap"><canvas id="bot-map"></canvas><div class="be-map-tip" id="bot-map-tip" hidden></div></div>
+                    <div class="be-map-zoom">
+                        <button type="button" id="bot-zoom-out" title="Smaller">−</button><button type="button" id="bot-zoom" title="As big as fits">100%</button><button type="button" id="bot-zoom-in" title="Bigger">+</button>
+                    </div>
+                </div>
                 <p class="be-hint" id="bot-place-note"></p>
-                <p class="be-legend"><i class="lg-walk"></i> walks here <i class="lg-lost"></i> can't get there <i class="lg-furni"></i> furniture <i class="lg-seat"></i> seat <i class="lg-door"></i> door <i class="lg-bot"></i> other bots · higher floor is drawn raised, as in the hotel; a Habbo can't step more than 1.5 up or down</p>
+                <p class="be-legend">
+                    <span><i class="lg-walk"></i>walks here</span> <span><i class="lg-lost"></i>can't get there</span> <span><i class="lg-stuck"></i>can't come back from</span>
+                    <span><i class="lg-free"></i>free tile</span> <span><i class="lg-seat"></i>seat</span> <span><i class="lg-door"></i>door</span>
+                    <label class="be-check"><input type="checkbox" id="bot-grid" checked> show free tiles</label>
+                </p>
+                <p class="be-hint">It walks as the hotel walks: also diagonally, up steps of at most 1.5, round furniture. On its way it may cross tiles you didn't paint.</p>
             </div>
 
             <div class="be-panel" data-panel="talk" hidden>
@@ -161,8 +177,10 @@
         picture: '@Url.Action("Picture")',
         parts: '@Url.Action("Parts")',
         map: '@Url.Action("Map")',
+        scene: '@Url.Action("Scene")',
         lookOf: '@Url.Action("LookOf")',
         handItems: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.HandItemNames)),
     };
 </script>
+<script src="~/housekeeping/js/bot-walk.js" asp-append-version="true"></script>
 <script src="~/housekeeping/js/bot-editor.js" asp-append-version="true"></script>
