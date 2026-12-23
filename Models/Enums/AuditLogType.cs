@@ -56,6 +56,7 @@ namespace KeplerCMS.Models
         delete_stickie,
         publish_furni_cast,
         restore_furni_cast,
-        catalogue_furni_cast
+        catalogue_furni_cast,
+        edit_public_room_furni
     }
 }

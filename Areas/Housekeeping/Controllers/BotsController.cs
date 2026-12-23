@@ -20,6 +20,7 @@ namespace KeplerCMS.Areas.Housekeeping
     /// preview drawn as the client draws the bot in its room (the room's own casts, rooms.ccts, and the room's zoom:
     /// most public rooms are 32 px). The pictures come from the avatar renderer (keplercms:avatarRenderer:url,
     /// shockwave-imager: /avatar with the bot's figure and casts=, /parts for what the room can dress a bot in).
+    /// Where a bot stands and walks is changed in the room editor (RoomEditorController).
     /// Saving sends reset_bots, so Odin reloads the room's bots.
     /// </summary>
     [Area("Housekeeping")]
@@ -31,11 +32,10 @@ namespace KeplerCMS.Areas.Housekeeping
         private readonly IRoomService _roomService;
         private readonly IConfiguration _configuration;
         private readonly ILogger<BotsController> _logger;
-        private readonly KeplerCMS.Data.DataContext _context;
         private readonly IUserService _userService;
         private readonly IGameDataService _gameData;
 
-        public BotsController(ICommandQueueService commandQueueService, IBotService botService, IRoomService roomService, IConfiguration configuration, ILogger<BotsController> logger, KeplerCMS.Data.DataContext context, IUserService userService, IGameDataService gameData)
+        public BotsController(ICommandQueueService commandQueueService, IBotService botService, IRoomService roomService, IConfiguration configuration, ILogger<BotsController> logger, IUserService userService, IGameDataService gameData)
         {
             _gameData = gameData;
             _commandQueueService = commandQueueService;
@@ -43,7 +43,6 @@ namespace KeplerCMS.Areas.Housekeeping
             _roomService = roomService;
             _configuration = configuration;
             _logger = logger;
-            _context = context;
             _userService = userService;
         }
 
@@ -81,7 +80,7 @@ namespace KeplerCMS.Areas.Housekeeping
         [HttpPost]
         [ValidateAntiForgeryToken]
         [HousekeepingFilter(Fuse.fuse_bots)]
-        public async Task<IActionResult> Save(Bots bot)
+        public async Task<IActionResult> Save(Bots bot, string then = null)
         {
             bot.Name = (bot.Name ?? "").Trim();
             bot.Mission = (bot.Mission ?? "").Trim();
@@ -111,11 +110,12 @@ namespace KeplerCMS.Areas.Housekeeping
             {
                 await _botService.AddBot(bot);
                 _commandQueueService.QueueCommand(CommandQueueType.reset_bots, new CommandTemplate { RoomId = bot.RoomId });
-                return RedirectToAction("Edit", new { id = bot.Id, message = $"{bot.Name} is in the room now" });
+                return then == "room" ? RedirectToAction("Edit", "RoomEditor", new { id = bot.RoomId, bot = bot.Id, message = $"{bot.Name} is in the room, by the door" })
+                    : RedirectToAction("Edit", new { id = bot.Id, message = $"{bot.Name} is in the room now, by the door" });
             }
             if (!await _botService.UpdateBot(bot))
                 return View("Edit", new BotEditView { Bot = bot, Rooms = await PublicRooms(), Error = "Couldn't save the bot", HandItemNames = await HandItemNames(), Others = await OtherBots(bot.Id) });
-            return RedirectToAction("Edit", new { id = bot.Id, message = "Saved: the room's bots were reloaded" });
+            return then == "room" ? RedirectToAction("Edit", "RoomEditor", new { id = bot.RoomId, bot = bot.Id }) : RedirectToAction("Edit", new { id = bot.Id, message = "Saved: the room's bots were reloaded" });
         }
 
         [HttpPost]
@@ -133,7 +133,7 @@ namespace KeplerCMS.Areas.Housekeeping
         /// <summary>A bot's picture as the client draws it in its room: the saved bot (id), or a look being edited
         /// (figure + roomId), turned and posed as asked.</summary>
         [HousekeepingFilter(Fuse.fuse_bots)]
-        public async Task<IActionResult> Picture(int id = 0, string figure = null, int roomId = 0, int? direction = null, int? headDirection = null, string action = null, int drink = 0, string size = null, bool head = false)
+        public async Task<IActionResult> Picture(int id = 0, string figure = null, int roomId = 0, int? direction = null, int? headDirection = null, string action = null, int drink = 0, string size = null, bool head = false, bool sheet = false)
         {
             var renderer = _configuration["keplercms:avatarRenderer:url"];
             if (string.IsNullOrEmpty(renderer)) return StatusCode(503, "No avatar renderer (keplercms:avatarRenderer:url)");
@@ -149,8 +149,9 @@ namespace KeplerCMS.Areas.Housekeeping
             }
             if (string.IsNullOrEmpty(figure) || figure.Length > 500) return BadRequest();
             var room = roomId > 0 ? await _roomService.GetRoom(roomId) : null;
-            // head=1: the head alone, cropped (the look editor's hair and face pictures); else the client's whole canvas
-            var query = $"figure={Uri.EscapeDataString(figure)}&casts={Uri.EscapeDataString(room?.Casts ?? "")}" + (head ? "&head=1" : "&raw=1") +
+            // head=1: the head alone, cropped (the look editor's hair and face pictures); sheet=1: standing, the walk's four
+            // frames and sitting (columns), turned 0 to 7 (rows), for the room editor; else the client's whole canvas
+            var query = $"figure={Uri.EscapeDataString(figure)}&casts={Uri.EscapeDataString(room?.Casts ?? "")}" + (sheet ? "&sheet=1" : head ? "&head=1" : "&raw=1") +
                         $"&direction={Math.Clamp(direction ?? 2, 0, 7)}&head_direction={Math.Clamp(headDirection ?? direction ?? 2, 0, 7)}";
             if (action is "wav" or "spk" or "wlk" or "sit" or "lay") query += "&action=" + action;
             if (drink > 0) query += $"&action=crr&crr={drink}";
@@ -203,23 +204,6 @@ namespace KeplerCMS.Areas.Housekeeping
                     return $"{what}: \"{line}\" has a # the hotel can't read (only #SHOUT, #WHISPER or #CHAT at the end)";
             }
             return null;
-        }
-
-        /// <summary>The room for the Place tab: its floor plan (rooms_models), its own furniture (public_items) and the
-        /// other bots standing and walking in it.</summary>
-        [HousekeepingFilter(Fuse.fuse_bots)]
-        public async Task<IActionResult> Map(int roomId, int botId = 0)
-        {
-            var room = await _roomService.GetRoom(roomId);
-            if (room == null) return NotFound();
-            var model = _context.RoomModels.FirstOrDefault(m => m.ModelId == room.Model);
-            if (model == null) return NotFound("No floor plan for " + room.Model);
-            var furni = _context.PublicItems.Where(p => p.RoomModel == room.Model)
-                .Select(p => new { p.X, p.Y, p.Sprite, p.Behaviour, p.Length, p.Width, p.Rotation }).ToList();
-            var bots = (await _botService.GetForRoom(roomId)).Where(b => b.Id != botId)
-                .Select(b => new { b.Id, b.Name, b.X, b.Y, walk = b.Walkspace }).ToList();
-            var rows = (model.Heightmap ?? "").Replace("\r", "").Replace("\n", "|").Split('|', StringSplitOptions.RemoveEmptyEntries);
-            return Json(new { model = room.Model, rows, door = new { x = model.DoorX, y = model.DoorY, z = model.DoorZ }, furni, bots });
         }
 
         /// <summary>A Habbo's look in the bot format (the renderer's /convert), to start a bot from it.</summary>

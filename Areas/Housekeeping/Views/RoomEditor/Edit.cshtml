@@ -1,0 +1,103 @@
+@model KeplerCMS.Areas.Housekeeping.RoomEditorController.EditorView
+@{
+    ViewBag.Title = "Room editor: " + Model.Room.Name;
+    ViewBag.WideContent = true;
+}
+<link rel="stylesheet" href="~/housekeeping/css/bots.css" asp-append-version="true">
+<link rel="stylesheet" href="~/housekeeping/css/room-editor.css" asp-append-version="true">
+
+<p class="be-back"><a href="@Url.Action("Index")">← All rooms</a></p>
+@if (Model.Message != null) { <p class="bot-message">@Model.Message</p> }
+
+<div class="be re" id="re">
+    <header class="re-head">
+        <select id="re-room" title="Open another room">
+            @foreach (var r in Model.Rooms)
+            {
+                <option value="@r.Id" selected="@(r.Id == Model.Room.Id)">@r.Name</option>
+            }
+        </select>
+        <span class="re-modes" id="re-modes">
+            @if (Model.CanFurnish) { <button type="button" data-mode="furni">🪑 Furniture</button> }
+            @if (Model.CanBots) { <button type="button" data-mode="bots">🤖 Bots</button> }
+        </span>
+        <button type="button" id="re-undo" title="Undo (Ctrl or ⌘ + Z)" disabled>↶ Undo</button>
+        <button type="button" id="re-redo" title="Redo (Shift + Ctrl or ⌘ + Z)" disabled>↷ Redo</button>
+        <span class="be-spacer"></span>
+        <span class="be-hint" id="re-status"></span>
+        <button type="button" class="be-save" id="re-save" disabled>Save to the hotel</button>
+    </header>
+
+    <div class="re-body">
+        <aside class="re-side">
+            <section data-for="furni" hidden>
+                <input type="search" id="re-search" placeholder="Search the furniture" autocomplete="off">
+                <div class="re-palette" id="re-palette"><p class="be-hint">Loading the room's furniture…</p></div>
+            </section>
+            <section data-for="bots" hidden>
+                <div class="re-bots" id="re-bots"></div>
+                <a href="@Url.Action("New", "Bots", new { roomId = Model.Room.Id })" class="re-new-bot">+ Add a bot to this room</a>
+            </section>
+        </aside>
+
+        <main class="re-main">
+            <div class="be-tools re-tools">
+                <span data-for="bots" id="re-bot-tools" hidden>
+                    <span class="re-set"><button type="button" id="re-play" class="re-play" title="Watch the bots walk as they do in the hotel">▶ Play</button>
+                        <select id="re-speed" title="How fast"><option value="1">hotel speed</option><option value="4">4 × faster</option><option value="12">12 × faster</option></select></span>
+                    <span class="re-set"><button type="button" data-tool="stand" class="on">📍 Place</button>
+                        <button type="button" data-turn="body" data-by="1" title="Turn it">↺</button>
+                        <button type="button" data-turn="body" data-by="-1" title="Turn it">↻</button>
+                        <button type="button" data-turn="head" data-by="1" title="Turn its head">↺ head</button>
+                        <button type="button" data-turn="head" data-by="-1" title="Turn its head">head ↻</button></span>
+                    <span class="re-set"><button type="button" data-tool="paint">🖌 Where it walks</button>
+                        <button type="button" data-tool="erase">⌫ Erase</button>
+                        <select id="re-radius" title="Every free tile that far from where it stands"><option value="">or up to…</option><option value="1">1 step away</option><option value="2">2 steps away</option><option value="3">3 steps away</option><option value="5">5 steps away</option><option value="999">anywhere it can get to</option></select>
+                        <button type="button" id="re-stay">Stays put</button></span>
+                </span>
+                <span data-for="furni" hidden class="be-hint" id="re-hint"></span>
+            </div>
+            <div class="be-map-frame">
+                <div class="be-map-wrap room" id="re-wrap" tabindex="0"><canvas id="re-map"></canvas><div class="be-map-tip" id="re-tip" hidden></div></div>
+                <div class="be-map-zoom">
+                    <button type="button" id="re-zoom-out" title="Smaller">−</button><button type="button" id="re-zoom" title="As big as fits">100%</button><button type="button" id="re-zoom-in" title="Bigger">+</button>
+                </div>
+            </div>
+            <p class="be-legend">
+                <span data-for="bots"><i class="lg-walk"></i>walks here</span> <span data-for="bots"><i class="lg-stuck"></i>can't come back from</span>
+                <span><i class="lg-lost"></i>can't be reached</span> <span><i class="lg-free"></i>free tile</span> <span><i class="lg-seat"></i>seat</span>
+                <span><i class="lg-door"></i>door</span> <span><i class="lg-way"></i>to and from other rooms</span>
+                <label class="be-check"><input type="checkbox" id="re-grid" checked> tiles</label>
+                <label class="be-check" data-for="furni"><input type="checkbox" id="re-unseen"> pieces nobody sees</label>
+            </p>
+        </main>
+
+        <aside class="re-info">
+            <ul class="be-warnings" id="re-warnings"></ul>
+            <div id="re-picked" class="re-picked"></div>
+            @if (Model.CanFurnish)
+            {
+                <details class="be-advanced" data-for="furni" id="re-versions" hidden>
+                    <summary>Earlier versions</summary>
+                    <ul id="re-version-list"></ul>
+                </details>
+            }
+        </aside>
+    </div>
+</div>
+
+<script>
+    window.roomEditor = {
+        roomId: @Model.Room.Id, botId: @Model.BotId,
+        canFurnish: @(Model.CanFurnish ? "true" : "false"), canBots: @(Model.CanBots ? "true" : "false"),
+        data: '@Url.Action("Data", new { id = Model.Room.Id })',
+        kit: '@Url.Action("Kit", new { id = Model.Room.Id })',
+        version: '@Url.Action("Version")',
+        save: '@Url.Action("Save")',
+        room: '@Url.Action("Edit", new { id = 0 })',
+        picture: '@Url.Action("Picture", "Bots")',
+        bot: '@Url.Action("Edit", "Bots", new { id = 0 })',
+    };
+</script>
+<script src="~/housekeeping/js/bot-walk.js" asp-append-version="true"></script>
+<script src="~/housekeeping/js/room-editor.js" asp-append-version="true"></script>

@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="~/housekeeping/css/bots.css" asp-append-version="true">
 
 <h1>@ViewBag.Title</h1>
-<p>The public rooms' bots, drawn as the hotel draws them in their room (the room's own clothes, at the room's size). Open one to change its look, where it walks and what it says.</p>
+<p>The public rooms' bots, drawn as the hotel draws them in their room (the room's own clothes, at the room's size). Open one to change its look and what it says; where it stands and walks is changed in its room.</p>
 @if (ViewBag.Message != null)
 {
     <p class="bot-message">@ViewBag.Message</p>
@@ -18,7 +18,7 @@
 @foreach (var room in Model.Bots.GroupBy(b => b.Room))
 {
     <div class="bot-room">
-        <h3>@room.Key.Name <small>@room.Key.Casts</small> <a class="bot-add" href="@Url.Action("New", new { roomId = room.Key.Id })">+ bot here</a></h3>
+        <h3>@room.Key.Name <small>@room.Key.Casts</small> <a class="bot-add" href="@Url.Action("Edit", "RoomEditor", new { id = room.Key.Id, bot = room.First().Id })">in the room ↗</a> <a class="bot-add" href="@Url.Action("New", new { roomId = room.Key.Id })">+ bot here</a></h3>
         <div class="bot-cards">
             @foreach (var bot in room)
             {

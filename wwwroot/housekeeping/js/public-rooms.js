@@ -35,6 +35,7 @@
         name.appendChild(el('a', { href: '/housekeeping/rooms/view/' + room.id, target: '_blank', title: 'Open the room in Room admin' }, room.name));
         li.appendChild(name);
         li.appendChild(el('small', {}, String(room.id)));
+        li.appendChild(el('a', { 'class': 'pr-furnish', href: '/housekeeping/roomeditor/edit/' + room.id, title: 'Its furniture and bots' }, 'room editor'));
         if (room.outside) {
             li.appendChild(el('span', { 'class': 'pr-reason', title: room.outside }, room.outside));
         } else {

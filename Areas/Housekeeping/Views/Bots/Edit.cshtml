@@ -70,9 +70,9 @@
         <section class="be-main">
             <nav class="be-tabs" id="be-tabs">
                 <button type="button" data-tab="look" class="on"><b>1</b> Look</button>
-                <button type="button" data-tab="place"><b>2</b> Place</button>
-                <button type="button" data-tab="talk"><b>3</b> Talk</button>
-                <button type="button" data-tab="details"><b>4</b> Details</button>
+                <button type="button" data-tab="talk"><b>2</b> Talk</button>
+                <button type="button" data-tab="details"><b>3</b> Details</button>
+                <button type="button" id="be-place" title="Saves the bot and opens its room"><b>4</b> Place it in the room ↗</button>
             </nav>
 
             <div class="be-panel" data-panel="look">
@@ -96,24 +96,6 @@
                     <textarea id="bot-figure-text" rows="3" spellcheck="false"></textarea>
                     <small>part=model/colour joined with &amp; (the hotel's bot format): colour r,g,b, a palette number, or nothing.</small>
                 </details>
-            </div>
-
-            <div class="be-panel" data-panel="place" hidden>
-                <div class="be-tools" id="bot-tools">
-                    <button type="button" data-tool="stand" class="on">📍 Where it stands</button>
-                    <button type="button" data-tool="paint">🖌 Paint where it walks</button>
-                    <button type="button" data-tool="erase">⌫ Erase</button>
-                    <span class="be-sep"></span>
-                    <span class="be-label">Walk around it</span>
-                    <button type="button" data-radius="1">1</button>
-                    <button type="button" data-radius="2">2</button>
-                    <button type="button" data-radius="3">3</button>
-                    <button type="button" data-radius="99">everywhere</button>
-                    <button type="button" id="bot-walk-clear">Clear</button>
-                </div>
-                <div class="be-map-wrap"><canvas id="bot-map"></canvas><div class="be-map-tip" id="bot-map-tip" hidden></div></div>
-                <p class="be-hint" id="bot-place-note"></p>
-                <p class="be-legend"><i class="lg-walk"></i> walks here <i class="lg-lost"></i> can't get there <i class="lg-furni"></i> furniture <i class="lg-seat"></i> seat <i class="lg-door"></i> door <i class="lg-bot"></i> other bots · higher floor is drawn raised, as in the hotel; a Habbo can't step more than 1.5 up or down</p>
             </div>
 
             <div class="be-panel" data-panel="talk" hidden>
@@ -141,6 +123,7 @@
                 <span class="be-spacer"></span>
                 <span class="be-hint">@(isNew ? "Adding puts it in the room at once." : "Saving reloads the room's bots in the hotel.")</span>
                 <button type="submit" class="be-save">@(isNew ? "Add the bot" : "Save")</button>
+                <button type="submit" name="then" value="room" id="be-save-place">📍 @(isNew ? "Add it and place it" : "Save and place it")</button>
             </div>
         </section>
     </div>
@@ -160,9 +143,10 @@
         botId: @bot.Id,
         picture: '@Url.Action("Picture")',
         parts: '@Url.Action("Parts")',
-        map: '@Url.Action("Map")',
+        place: '@Url.Action("Data", "RoomEditor", new { id = 0 })',
         lookOf: '@Url.Action("LookOf")',
         handItems: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.HandItemNames)),
     };
 </script>
+<script src="~/housekeeping/js/bot-walk.js" asp-append-version="true"></script>
 <script src="~/housekeeping/js/bot-editor.js" asp-append-version="true"></script>

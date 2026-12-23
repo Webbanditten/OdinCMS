@@ -6,7 +6,8 @@
 .bot-rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
 .bot-room { border: 1px solid #ddd; background: #fafbfc; padding: 8px; }
 .bot-room h3 { margin: 0 0 6px; font-size: 14px; }
-.bot-room h3 small { font-weight: normal; color: #888; font-size: 11px; }
+.bot-room h3 a { white-space: nowrap; }
+.bot-room h3 small { overflow-wrap: anywhere; font-weight: normal; color: #888; font-size: 11px; }
 .bot-add { font-size: 11px; font-weight: normal; margin-left: 8px; }
 .bot-cards { display: flex; flex-wrap: wrap; gap: 8px; }
 .bot-card { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 120px; padding: 6px; border: 1px solid #c9c9c9; background: #fff; text-decoration: none; color: #222; }
@@ -23,6 +24,7 @@
 .be-hint { color: #6b7280; font-size: 12px; margin: 2px 0; }
 .be button { cursor: pointer; font: inherit; font-size: 12px; padding: 4px 9px; border: 1px solid var(--line); background: #fff; border-radius: 5px; }
 .be button:hover { border-color: var(--accent); }
+.be button:disabled { opacity: .45; cursor: default; }
 .be button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
 
 .be-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
@@ -87,13 +89,18 @@
 
 .be-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .be-sep { width: 1px; height: 22px; background: var(--line); margin: 0 6px; }
-.be-map-wrap { position: relative; min-height: 120px; overflow: auto; max-height: 560px; border: 1px solid var(--line); border-radius: 6px; background: #f7f7f2; }
+.be-map-frame { position: relative; }
+.be-map-wrap { position: relative; min-height: 120px; overflow: auto; max-height: min(720px, 78vh); border: 1px solid var(--line); border-radius: 6px; background: #f7f7f2; }
+.be-map-wrap.room { background: #000; } /* the hotel's stage */
 .be-map-wrap canvas { display: block; cursor: crosshair; height: auto; image-rendering: pixelated; margin: 0 auto; }
+.be-map-zoom { position: absolute; right: 18px; top: 8px; display: flex; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); border-radius: 5px; }
+.be .be-map-zoom button { border-radius: 0; min-width: 28px; }
+.be .be-map-zoom button:first-child { border-radius: 5px 0 0 5px; } .be .be-map-zoom button:last-child { border-radius: 0 5px 5px 0; }
 .be-map-tip { position: absolute; background: rgba(20, 24, 30, .88); color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 4px; pointer-events: none; white-space: nowrap; }
 .be-legend { font-size: 11px; color: #555; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0; }
 .be-legend i { display: inline-block; width: 14px; height: 10px; border-radius: 2px; margin-right: 3px; vertical-align: -1px; }
-.lg-walk { background: rgba(245, 150, 20, .7); } .lg-furni { background: rgba(120, 82, 45, .7); } .lg-seat { background: rgba(60, 110, 190, .6); }
-.lg-door { background: rgba(40, 160, 80, .8); } .lg-lost { background: rgba(220, 40, 30, .55); } .lg-bot { background: #556; border-radius: 50% !important; width: 10px !important; }
+.lg-walk { background: rgba(245, 150, 20, .7); } .lg-seat { background: rgba(60, 110, 190, .6); }
+.lg-door { background: rgba(40, 160, 80, .8); } .lg-lost { background: rgba(230, 40, 30, .7); } .lg-stuck { background: rgba(225, 70, 200, .6); } .lg-free { background: #777; box-shadow: inset 0 0 0 1px #ddd; }
 
 .be-chat { border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; background: var(--soft); }
 .be-chat-head { display: flex; justify-content: space-between; align-items: center; }
