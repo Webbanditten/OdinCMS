@@ -62,10 +62,10 @@ j(document).ready(function () {
         openOrFocusHabbo(this); return false;
     });
 
-    j(".roomForward").click(function (e) {
+    // Links to a room (/client?room=ID), also in boxes and notes that are loaded later.
+    j(document).on("click", 'a[href*="/client?room="]', function (e) {
         e.preventDefault();
-        roomForward(this, j(this).data("roomid"), j(this).data("type"), false); return false;
-
+        roomForward(this);
     });
 
 

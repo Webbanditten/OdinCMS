@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using KeplerCMS.Filters;
+using KeplerCMS.Helpers;
 using KeplerCMS.Services.Interfaces;
 using Microsoft.Extensions.Configuration;
 using System.Threading.Tasks;
@@ -10,21 +11,38 @@ namespace KeplerCMS.Controllers
     public class ClientController : Controller
     {
         private readonly IUserService _userService;
+        private readonly IRoomService _roomService;
         private readonly IConfiguration _configuration;
 
-        public ClientController(IUserService userService, IConfiguration configuration)
+        public ClientController(IUserService userService, IRoomService roomService, IConfiguration configuration)
         {
             _userService = userService;
+            _roomService = roomService;
             _configuration = configuration;
         }
+
+        /// <summary>
+        /// The hotel; <paramref name="room"/> is the room to enter (RoomLink). forwardId and roomId are the links of
+        /// before December 2026, which still work.
+        /// </summary>
         [LoggedInFilter]
-        public async Task<IActionResult> Index(int forwardId = 0, int roomId = 0)
+        public async Task<IActionResult> Index(int room = 0, int forwardId = 0, int roomId = 0)
         {
+            if (room == 0 && forwardId != 0 && roomId != 0)
+            {
+                return RedirectToAction(nameof(Index), new { room = RoomLink.FromOldLink(forwardId == 1, roomId) });
+            }
+
             var userWithSSO = await _userService.GenerateSSO(int.Parse(User.Identity.Name));
             ViewData["sso"] = userWithSSO.SSOTicket;
-            ViewData["forwardId"] = forwardId;
-            ViewData["roomId"] = roomId;
+            await SetRoom(room);
             return View();
+        }
+
+        private async Task SetRoom(int room)
+        {
+            ViewData["room"] = room;
+            ViewData["forward"] = room > 0 ? RoomLink.Forward(await _roomService.GetRoom(room)) : null;
         }
 
         /// <summary>
@@ -33,12 +51,17 @@ namespace KeplerCMS.Controllers
         /// :gameSocket; without them it falls back to the Shockwave client page.
         /// </summary>
         [LoggedInFilter]
-        public async Task<IActionResult> Web(int forwardId = 0, int roomId = 0)
+        public async Task<IActionResult> Web(int room = 0, int forwardId = 0, int roomId = 0)
         {
+            if (room == 0 && forwardId != 0 && roomId != 0)
+            {
+                room = RoomLink.FromOldLink(forwardId == 1, roomId);
+            }
+
             var webClient = _configuration.GetSection("keplercms:webclient");
             if (string.IsNullOrEmpty(webClient["polyfill"]) || string.IsNullOrEmpty(webClient["gameSocket"]))
             {
-                return RedirectToAction(nameof(Index), new { forwardId, roomId });
+                return RedirectToAction(nameof(Index), new { room });
             }
 
             var host = Request.Host.Host;
@@ -52,8 +75,7 @@ namespace KeplerCMS.Controllers
 
             var userWithSSO = await _userService.GenerateSSO(int.Parse(User.Identity.Name));
             ViewData["sso"] = userWithSSO.SSOTicket;
-            ViewData["forwardId"] = forwardId;
-            ViewData["roomId"] = roomId;
+            await SetRoom(room);
             return View();
         }
     }

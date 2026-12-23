@@ -48,11 +48,11 @@
 
     <script language='JavaScript' type='text/javascript' src='~/js/prototype-guard.js' asp-append-version="true"></script>
     <script language='JavaScript' type='text/javascript' src='~/js/prototype.js'></script>
-    <script language='JavaScript' type='text/javascript' src='~/js/habbo.js'></script>
+    <script language='JavaScript' type='text/javascript' src='~/js/habbo.js' asp-append-version='true'></script>
     <script language='JavaScript' type='text/javascript' src='~/js/jquery.min.js' asp-append-version="true"></script>
     <script type='text/javascript'>var j = jQuery.noConflict();</script>
 
-    <script language='JavaScript' type='text/javascript' src='~/js/site.js'></script>
+    <script language='JavaScript' type='text/javascript' src='~/js/site.js' asp-append-version='true'></script>
     <script language="JavaScript" type="text/javascript">
         window.onload = resizeWin;
         window.onerror = function () { return true; };
@@ -103,9 +103,9 @@
 
             <param name='bgColor' value='#000000'>
             @{ 
-                if((int)ViewData["roomId"] != 0 && (int)ViewData["forwardId"] != 0)
+                if (ViewData["forward"] != null)
                 {
-                    <param name='sw7' value='forward.type=@ViewData["forwardId"];forward.id=@ViewData["roomId"]'>
+                    <param name='sw7' value='@ViewData["forward"]'>
                 }
             }
             <param name='sw6' value='use.sso.ticket=1;sso.ticket=@ViewData["sso"]'>
@@ -122,9 +122,9 @@
                    sw1='site.url=@url;url.prefix=@url'
                    sw5='external.variables.txt=@Configuration.GetSection("keplercms")["vars"];external.texts.txt=@Configuration.GetSection("keplercms")["texts"]'
                    @{ 
-                       if((int)ViewData["roomId"] != 0 && (int)ViewData["forwardId"] != 0)
+                       if (ViewData["forward"] != null)
                        {
-                           @:sw7='forward.type=@ViewData["forwardId"];forward.id=@ViewData["roomId"]'
+                           @:sw7='@ViewData["forward"]'
                        }
                    }
                    

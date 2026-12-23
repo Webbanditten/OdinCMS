@@ -26,7 +26,7 @@ namespace KeplerCMS.Areas.MyHabbo.Helpers
             new BBTag("color", "<font color=\"${color}\">", "</font>", new BBAttribute("color", ""), new BBAttribute("color", "color")),
             new BBTag("habbo", "<a href=\"/home/${id}/id\">", "</a>", new BBAttribute("id", ""), new BBAttribute("id", "id")),
             new BBTag("group", "<a href=\"/groups/${id}/id\">", "</a>", new BBAttribute("id", ""), new BBAttribute("id", "id")),
-            new BBTag("room", "<a onclick=\"roomForward(this, '${id}', 'private'); return false;\" target=\"client\" href=\"/client?forwardId=2&amp;roomId=${id}\">", "</a>", new BBAttribute("id", ""), new BBAttribute("id", "id")),
+            new BBTag("room", "<a target=\"client\" href=\"/client?room=${id}\">", "</a>", new BBAttribute("id", ""), new BBAttribute("id", "id")),
             new BBTag("url", "<a href=\"${href}\">", "</a>", new BBAttribute("href", ""), new BBAttribute("href", "href")),
             new BBTag("size", "<span style=\"font-size: ${size};\">", "</span>", new BBAttribute("size", "", ctx => ctx.AttributeValue == "small" ? "9px" : ctx.AttributeValue == "large" ? "14px" : "inherit")),
         });
