@@ -36,7 +36,7 @@ namespace KeplerCMS.Areas.Housekeeping
     public class RoomEditorController : Controller
     {
         private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
-        private static readonly string[] Kinds = { "solid", "can_sit_on_top", "can_stand_on_top", "can_lay_on_top", "can_stack_on_top", "invisible", "extra_parameter" };
+        private static readonly string[] Kinds = { "solid", "can_sit_on_top", "can_stand_on_top", "can_lay_on_top", "can_stack_on_top", "invisible", "extra_parameter", "mirrored" };
         private static readonly string[] PoolSprites = { "poolBooth", "poolEnter", "poolExit", "poolLift", "wsJoinQueue", "wsQueueTile", "wsTileStart" };
 
         private readonly DataContext _context;
@@ -158,8 +158,9 @@ namespace KeplerCMS.Areas.Housekeeping
             var usual = all.Where(p => !string.IsNullOrEmpty(p.Sprite) && Locked(p) == null).GroupBy(p => p.Sprite.ToLowerInvariant()).ToDictionary(g => g.Key, g =>
             {
                 var here = g.Where(p => p.RoomModel == room.Model).ToList();
-                var most = (here.Count > 0 ? here : g.ToList()).GroupBy(p => (p.Behaviour, p.Length, p.Width, p.TopHeight)).OrderByDescending(k => k.Count()).First().Key;
-                return new { behaviour = most.Behaviour ?? "", length = most.Length, width = most.Width, top = most.TopHeight };
+                var most = (here.Count > 0 ? here : g.ToList()).GroupBy(p => (Behaviour: string.Join(",", Tokens(p.Behaviour).Where(t => t != "mirrored")), p.Length, p.Width, p.TopHeight)).OrderByDescending(k => k.Count()).First().Key;
+                var turned = g.Where(p => !Tokens(p.Behaviour).Contains("mirrored")).GroupBy(p => p.Rotation).OrderByDescending(k => k.Count()).FirstOrDefault()?.Key;
+                return new { behaviour = most.Behaviour, length = most.Length, width = most.Width, top = most.TopHeight, rotation = turned };
             });
             var names = await _context.Rooms.AsNoTracking().Where(r => r.OwnerId == 0).ToDictionaryAsync(r => r.Id, r => r.Name);
             var walkways = (await _context.PublicRoomWalkways.AsNoTracking().Where(w => w.RoomId == room.Id).ToListAsync())
@@ -217,7 +218,7 @@ namespace KeplerCMS.Areas.Housekeeping
             // that are ordinary furni; whole heights; a second number for extra_parameter
             var items = (await _context.PublicItems.AsNoTracking().Where(p => p.RoomModel == room.Model).OrderBy(p => p.Id).ToListAsync())
                 .Where(p => !string.IsNullOrEmpty(p.Sprite) && !IsHidden(p.Sprite, p.Behaviour))
-                .Select(p => new { sprite = p.Sprite, x = p.X, y = p.Y, z = (int)p.Z, rotation = p.Rotation, extra = Tokens(p.Behaviour).Contains("extra_parameter") });
+                .Select(p => new { sprite = p.Sprite, x = p.X, y = p.Y, z = (int)p.Z, rotation = p.Rotation, extra = Tokens(p.Behaviour).Contains("extra_parameter"), mirrored = Tokens(p.Behaviour).Contains("mirrored") });
             var ask = JsonSerializer.SerializeToNode(new { casts = room.Casts, layout = model.ModelName, items }).AsObject();
             foreach (var (key, value) in JsonSerializer.SerializeToNode(how).AsObject().ToList()) ask[key] = value.DeepClone();
             try
@@ -388,6 +389,7 @@ namespace KeplerCMS.Areas.Housekeeping
             if (w.Rotation < 0 || w.Rotation > 7) return w.Sprite + "'s direction must be 0 to 7.";
             if (w.Length < 1 || w.Length > 30 || w.Width < 1 || w.Width > 30) return w.Sprite + "'s size must be 1 to 30 tiles.";
             if (!(w.Top >= 0 && w.Top <= 20)) return w.Sprite + "'s seat height must be 0 to 20.";
+            if (Tokens(w.Behaviour).Contains("mirrored") && Tokens(w.Behaviour).Contains("extra_parameter")) return w.Sprite + " can't be mirrored: its rotation is its width.";
             return Tokens(w.Behaviour).All(Kinds.Contains) && (w.Behaviour ?? "") == string.Join(",", Tokens(w.Behaviour)) ? null : w.Sprite + " is something the hotel doesn't know.";
         }
     }
