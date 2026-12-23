@@ -53,5 +53,11 @@ namespace KeplerCMS.Data.Models
         public int? RoomId { get; set; }
         [Column("to_id")]
         public int? ToId { get; set; }
+        /// <summary>The tiles that lead there: "x,y x,y".</summary>
+        [Column("coords_map")]
+        public string CoordsMap { get; set; }
+        /// <summary>Where someone who comes that way arrives in the other room: "x,y,z,direction" (none: its door).</summary>
+        [Column("door_position")]
+        public string DoorPosition { get; set; }
     }
 }

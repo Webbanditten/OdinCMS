@@ -1,0 +1,66 @@
+/* Housekeeping > Room editor (Areas/Housekeeping/Views/RoomEditor, wwwroot/housekeeping/js/room-editor.js). The editor
+   shares its buttons, tools, map and legend with the bots' pages (bots.css, .be). */
+.re-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.re-card { display: flex; flex-direction: column; gap: 2px; padding: 6px; border: 1px solid #c9c9c9; border-radius: 6px; background: #fff; color: #222; text-decoration: none; }
+.re-card[hidden] { display: none; }
+.re-card:hover { background: #eef4fb; border-color: #8fb1d9; }
+.re-card-picture { height: 130px; background: #000; border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.re-card-picture img { max-width: 100%; max-height: 100%; }
+.re-card small { color: #777; }
+#re-find { width: 260px; padding: 5px 8px; }
+
+.re [hidden] { display: none !important; }
+.re-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.re-head select { font-size: 17px; font-weight: bold; padding: 4px; max-width: 280px; }
+.re-modes { display: inline-flex; margin: 0 10px; }
+.re .re-modes button { border-radius: 0; padding: 7px 14px; font-size: 13px; }
+.re .re-modes button:first-child { border-radius: 6px 0 0 6px; } .re .re-modes button:last-child { border-radius: 0 6px 6px 0; } .re .re-modes button:only-child { border-radius: 6px; }
+.re-head .be-hint.bad { color: #b3261e; font-weight: bold; }
+.re .be-save:disabled { background: #9db7a1; border-color: #9db7a1; opacity: 1; }
+
+.re-body { display: grid; grid-template-columns: 200px minmax(0, 1fr) 232px; gap: 10px; align-items: start; }
+.re-side, .re-info { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 8px; box-sizing: border-box; }
+.re-side section { display: flex; flex-direction: column; gap: 8px; }
+.re-side input[type=search] { width: 100%; box-sizing: border-box; padding: 5px 7px; }
+.re-info { display: flex; flex-direction: column; gap: 10px; min-height: 120px; }
+.re-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.re-tools { min-height: 28px; }
+.re-tools > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.re-set { display: inline-flex; align-items: center; gap: 4px; }
+.re .re-play { background: #2f8a3a; color: #fff; border-color: #2f8a3a; font-weight: bold; }
+.re .re-play.on { background: #b3261e; border-color: #b3261e; }
+.re .be-map-wrap { max-height: max(420px, calc(100vh - 230px)); outline: none; }
+.re .be-map-wrap canvas { cursor: default; }
+.re .be-map-wrap.draw canvas { cursor: crosshair; } .re .be-map-wrap.grab canvas { cursor: grab; } .re .be-map-wrap.drag canvas { cursor: grabbing; }
+.lg-way { background: rgba(0, 170, 190, .75); }
+
+.re-palette { max-height: max(420px, calc(100vh - 230px)); overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.re-group { font-size: 11px; font-weight: bold; color: #555; margin-top: 4px; }
+.re-pieces { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.re .re-piece { position: relative; padding: 3px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; height: 82px; min-width: 0; background: var(--soft); }
+.re .re-piece canvas { max-width: 100%; max-height: 56px; object-fit: contain; image-rendering: pixelated; margin: auto; }
+.re .re-piece small { font-size: 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #555; }
+.re .re-piece.on { background: var(--accent-soft); outline: 2px solid var(--accent); color: inherit; }
+.re-count { position: absolute; top: 2px; right: 2px; font-size: 10px; background: #dfe6ee; color: #334; border-radius: 8px; padding: 0 5px; }
+.re-count:hover { background: var(--accent); color: #fff; }
+.re-block { width: 34px; height: 17px; margin: auto; background: repeating-linear-gradient(45deg, #c9d3de 0 4px, #eef2f6 4px 8px); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+
+.re-bots { display: flex; flex-direction: column; gap: 5px; }
+.re .re-bot { display: flex; align-items: center; gap: 8px; text-align: left; width: 100%; padding: 4px 6px; }
+.re .re-bot.on { background: var(--accent-soft); color: inherit; border-color: var(--accent); }
+.re-bot span { min-width: 0; } .re-bot strong { display: block; } .re-bot small { color: #6b7280; }
+.re-bot i { flex: none; width: 34px; height: 58px; background-repeat: no-repeat; background-position: center 100%; image-rendering: pixelated; }
+.re-new-bot { font-size: 12px; }
+
+.re-picked h3 { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.re-picked { display: flex; flex-direction: column; gap: 8px; }
+.re-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.re-fields { display: grid; grid-template-columns: auto 1fr; gap: 5px 8px; align-items: center; font-size: 12px; }
+.re-fields input[type=number] { width: 58px; padding: 2px 4px; } .re-fields select { max-width: 100%; padding: 2px; }
+.re .re-remove { color: #b3261e; }
+.re-lock { background: #fff6dd; border: 1px solid #e8d08a; border-radius: 6px; padding: 6px 8px; font-size: 12px; }
+#re-version-list { margin: 6px 0 0; padding: 0; list-style: none; font-size: 12px; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+#re-version-list small { display: block; color: #6b7280; }
+.re-toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 60; background: rgba(20, 24, 30, .92); color: #fff; padding: 8px 16px; border-radius: 6px; font-size: 13px; }
+.re-toast.bad { background: #b3261e; }
+@media (max-width: 1150px) { .re-body { grid-template-columns: 180px minmax(0, 1fr); } .re-info { grid-column: 1 / -1; } }

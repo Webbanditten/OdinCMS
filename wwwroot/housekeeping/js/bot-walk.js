@@ -99,8 +99,39 @@
             }
             return out;
         }
+        /** The way the hotel takes someone from (x0, y0) to (x1, y1): the tiles in order, none when there is no way
+         *  (Pathfinder.makePath: it searches back from the goal). busy(tile): someone else stands there. */
+        function path(x0, y0, x1, y1, busy) {
+            var me = tile(x0, y0), goal = tile(x1, y1), nodes = {}, open = [];
+            if (!me || !goal || me === goal || (busy && busy(goal))) return [];
+            var node = function (t) { var k = key(t.x, t.y); return nodes[k] || (nodes[k] = { t: t, cost: Infinity, next: null, open: false, closed: false }); };
+            var first = node(goal);
+            first.cost = 0;
+            open.push(first);
+            while (open.length) {
+                var at = open.shift();
+                at.closed = true;
+                for (var i = 0; i < STEPS.length; i++) {
+                    var t = tile(at.t.x + STEPS[i][0], at.t.y + STEPS[i][1]), last = t === me;
+                    if (!t || (busy && !last && busy(t)) || !step(t, at.t, last)) continue;
+                    var n = node(t);
+                    if (n.closed) continue;
+                    var cost = at.cost + (at.t.x !== t.x ? 2 : 0) + (at.t.y !== t.y ? 2 : 0) + Math.floor(Math.sqrt((t.x - me.x) * (t.x - me.x) + (t.y - me.y) * (t.y - me.y)));
+                    if (cost < n.cost) { n.cost = cost; n.next = at; }
+                    if (n.open) continue;
+                    if (last) {
+                        var way = [];
+                        for (n = at; n; n = n.next) way.push(n.t);
+                        return way;
+                    }
+                    n.open = true;
+                    open.push(n);
+                }
+            }
+            return [];
+        }
         list.sort(function (a, b) { return (a.x + a.y) - (b.x + b.y) || a.x - b.x; }); // back to front, as the client stacks them
-        return { tiles: list, tile: tile, step: step, reach: reach, from: from, door: tile(door.x, door.y), cols: cols, rows: json.rows.length, key: key };
+        return { tiles: list, tile: tile, step: step, reach: reach, from: from, path: path, door: tile(door.x, door.y), cols: cols, rows: json.rows.length, key: key };
     }
     BotWalk.key = key;
     if (typeof module !== 'undefined' && module.exports) module.exports = BotWalk; else root.BotWalk = BotWalk;

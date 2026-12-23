@@ -6,7 +6,8 @@
 .bot-rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
 .bot-room { border: 1px solid #ddd; background: #fafbfc; padding: 8px; }
 .bot-room h3 { margin: 0 0 6px; font-size: 14px; }
-.bot-room h3 small { font-weight: normal; color: #888; font-size: 11px; }
+.bot-room h3 a { white-space: nowrap; }
+.bot-room h3 small { overflow-wrap: anywhere; font-weight: normal; color: #888; font-size: 11px; }
 .bot-add { font-size: 11px; font-weight: normal; margin-left: 8px; }
 .bot-cards { display: flex; flex-wrap: wrap; gap: 8px; }
 .bot-card { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 120px; padding: 6px; border: 1px solid #c9c9c9; background: #fff; text-decoration: none; color: #222; }
@@ -34,9 +35,6 @@
 
 .be-body { display: flex; gap: 16px; align-items: flex-start; }
 .be-stage-col { width: 320px; flex: none; position: sticky; top: 8px; display: flex; flex-direction: column; gap: 8px; }
-.be-body.wide { flex-direction: column; align-items: stretch; gap: 8px; } /* Place: the room across the page, only the warnings above it */
-.be-body.wide .be-stage-col { width: auto; position: static; }
-.be-body.wide .be-stage-col > :not(.be-warnings) { display: none; }
 .be-stage { position: relative; height: 380px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 28px; box-sizing: border-box; border-radius: 8px;
     background: linear-gradient(#cfd8e3, #e9eef3 55%, #b8ad8a 55.2%, #cfc6a4); border: 1px solid var(--line); overflow: hidden; }
 .be-stage img { image-rendering: pixelated; position: relative; z-index: 1; }

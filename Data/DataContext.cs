@@ -80,6 +80,7 @@ namespace KeplerCMS.Data
         public DbSet<Bots> Bots { get; set; }
         public DbSet<RoomModel> RoomModels { get; set; }
         public DbSet<PublicItem> PublicItems { get; set; }
+        public DbSet<PublicRoomVersion> PublicRoomVersions { get; set; }
         public DbSet<CommandQueue> CommandQueue { get; set; }
         public DbSet<Menu> Menu { get; set; }
         public DbSet<Containers> Containers { get; set; }

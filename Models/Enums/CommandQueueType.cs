@@ -26,6 +26,8 @@ namespace KeplerCMS.Models.Enums
         reload_settings,
         reload_ads,
         /// <summary>Odin v1.34.0: Days &gt; 0 gives that many days of Habbo Club, otherwise ends the membership now.</summary>
-        club_days
+        club_days,
+        /// <summary>RoomId: Odin reads a public room's furniture and bots again and sends whoever is inside back in.</summary>
+        reload_public_room
     }
 }

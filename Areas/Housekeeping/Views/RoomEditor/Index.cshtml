@@ -1,0 +1,28 @@
+@model List<KeplerCMS.Areas.Housekeeping.RoomEditorController.RoomCard>
+@{
+    ViewBag.Title = "Room editor";
+    ViewBag.WideContent = true;
+}
+<link rel="stylesheet" href="~/housekeeping/css/room-editor.css" asp-append-version="true">
+
+<h1>@ViewBag.Title</h1>
+<p>The hotel's public rooms, drawn from their own files. Open one to move, add or remove its furniture and to place its bots.</p>
+<p><input type="search" id="re-find" placeholder="Find a room or a bot" autocomplete="off"></p>
+
+<div class="re-cards" id="re-cards">
+    @foreach (var room in Model)
+    {
+        <a class="re-card" href="@Url.Action("Edit", new { id = room.Id })" data-find="@((room.Name + " " + room.Bots).ToLowerInvariant())">
+            <span class="re-card-picture"><img src="@Url.Action("Thumb", new { id = room.Id })" alt="" loading="lazy"></span>
+            <strong>@room.Name</strong>
+            <small>@room.Furniture pieces@(room.Bots.Length > 0 ? " · " + room.Bots : "")@(room.Visitors > 0 ? " · " + room.Visitors + " inside" : "")</small>
+        </a>
+    }
+</div>
+
+<script>
+    document.getElementById('re-find').addEventListener('input', function () {
+        var find = this.value.trim().toLowerCase();
+        document.querySelectorAll('#re-cards .re-card').forEach(function (c) { c.hidden = c.getAttribute('data-find').indexOf(find) < 0; });
+    });
+</script>
