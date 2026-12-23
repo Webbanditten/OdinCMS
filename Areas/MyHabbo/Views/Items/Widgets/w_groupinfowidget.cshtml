@@ -32,7 +32,7 @@
         <p>
             @{
                 if(Model.WidgetData.GroupRoom != null) {
-                    <a class="roomForward group-info-room" href="/client?forwardId=2&amp;roomId=@Model.WidgetData.GroupRoom.Id" target="client" data-type="private" data-roomid="@Model.WidgetData.GroupRoom.Id">@Model.WidgetData.GroupRoom.Name</a>
+                    <a class="group-info-room" href="@KeplerCMS.Helpers.RoomLink.Url(Model.WidgetData.GroupRoom.Id)" target="client">@Model.WidgetData.GroupRoom.Name</a>
                 }
             }
             

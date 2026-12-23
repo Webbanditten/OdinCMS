@@ -27,7 +27,9 @@
     string LinkHtml(string href, string inner)
     {
         var a = "<a href=\"" + System.Net.WebUtility.HtmlEncode(href ?? "") + "\"";
-        if (IsClientLink(href)) { a += " target=\"client\" onclick=\"openOrFocusHabbo(this); return false;\""; }
+        // site.js opens a link to a room (/client?room=ID)
+        if (IsClientLink(href) && System.Text.RegularExpressions.Regex.IsMatch(href, @"[?&]room=\d")) { a += " target=\"client\""; }
+        else if (IsClientLink(href)) { a += " target=\"client\" onclick=\"openOrFocusHabbo(this); return false;\""; }
         return a + ">" + inner + "</a>";
     }
 

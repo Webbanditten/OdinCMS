@@ -107,34 +107,24 @@ function openEmptyHabboWindow(target) { return _openHabboWindow('', target); }
 
 function _isHabboPopupOpen() { return openedHabbo && !openedHabbo.closed && openedHabbo.focus; }
 
-function roomForward(link, roomId, roomType) {
-    
-    if(document.isHabboOnline) {
-        fetch(habboReqPath + "/components/roomNavigation?roomId=" + roomId + "&roomType=" + roomType + "&move=true", {
-            method: "GET",
-            headers: {
-                "Content-Type": "application/json",
-            }
-        });
-        return;
-    }
-    
-    var isHabboClient = false;
-    try { isHabboClient = window.habboClient; } catch (error) {}
-    if (isHabboClient) {
-        window.location.href = link.href;
+// Go to the room a link names, /client?room=<the room's id> (a link or its address; site.js calls this for every such link):
+// a Habbo in the hotel goes there at once, otherwise the hotel opens in that room.
+function roomForward(link) {
+    var href = link.href ? link.href : link;
+    var room = /[?&]room=(\d+)/.exec(href);
+    if (!room) { openOrFocusHabbo(link); return; }
+
+    if (window.habboClient) { // on the client's own page
+        window.location.href = href;
         return;
     }
 
-    if (document.habboLoggedIn) {
-        new Ajax.Request(habboReqPath + "/components/roomNavigation", {
-            method: "get",
-            parameters: "roomId=" + roomId + "&roomType=" + roomType + "&move=true"
-
-        }, false);
+    if (document.isHabboOnline || document.habboLoggedIn) {
+        // does nothing for a Habbo who isn't in the hotel
+        fetch(habboReqPath + "/components/roomNavigation?room=" + room[1]);
     }
 
-    openOrFocusHabbo(link);
+    if (!document.isHabboOnline) { openOrFocusHabbo(link); }
 }
 
 function resizeWin() {

@@ -71,9 +71,11 @@ namespace KeplerCMS.Controllers
 
         [LoggedInFilter]
         [Route("components/roomNavigation")]
-        public IActionResult RoomNavigation(int roomId, string roomType)
+        public IActionResult RoomNavigation(int room, int roomId, string roomType)
         {
-            _commandQueueService.QueueCommand(Models.Enums.CommandQueueType.room_forward, new Models.CommandTemplate { UserId = int.Parse(User.Identity.Name), RoomId = roomId, RoomType = roomType });
+            // roomId + roomType: habbo.js from before December 2026, still in someone's browser
+            if (room == 0) { room = RoomLink.FromOldLink(roomType == "public", roomId); }
+            _commandQueueService.QueueCommand(Models.Enums.CommandQueueType.room_forward, new Models.CommandTemplate { UserId = int.Parse(User.Identity.Name), RoomId = room });
             return Content("ok");
         }
         

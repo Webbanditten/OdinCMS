@@ -59,7 +59,7 @@
                                                 </div>
                                                 <div class="clear"></div>
                                                 <div>@room.Description</div>
-                                                <a href="/client?forwardId=2&amp;roomId=@room.Id" target="client" id="room-navigation-link_@room.Id" onclick="roomForward(this, '@room.Id', 'private'); return false;">@DbRes.T("enterroom", "habbohome") </a>
+                                                <a href="@KeplerCMS.Helpers.RoomLink.Url(room.Id)" target="client" id="room-navigation-link_@room.Id">@DbRes.T("enterroom", "habbohome") </a>
                                             </div>
                                             <img src="~/c_images/myhabbo/report_button.gif" width="19" height="18" alt="" class="report-button report-r" id="room-@room.Id-report" style="display: none;">
                                             <br class="clear">

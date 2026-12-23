@@ -12,7 +12,6 @@ namespace KeplerCMS.Models
         public int Credits { get; set; }
         public int DefinitionId { get; set; }
         public int RoomId { get; set; }
-        public string RoomType { get; set; }
         public string Message { get; set; }
         public string MessageUrl { get; set; }
         public string MessageLink { get; set; }

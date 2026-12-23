@@ -83,7 +83,7 @@
                 foreach(var room in Model.Rooms) {
                     <li>
                         <input type="radio" name="roomId" value="@room.Id" @((Model.Details.GroupRoom == room.Id ? "checked=\"checked\"" : "")) />
-                        <a href="/client?forwardId=2&amp;roomId=@room.Id" onclick="HabboClient.roomForward(this, '@room.Id', 'private'); return false;" target="client" class="room-enter">@DbRes.T("enter_room", "habbohome")</a>
+                        <a href="@KeplerCMS.Helpers.RoomLink.Url(room.Id)" target="client" class="room-enter">@DbRes.T("enter_room", "habbohome")</a>
                         <div>
                         @room.Name<br />
                         <span class="room-description">@room.Description<br></span>

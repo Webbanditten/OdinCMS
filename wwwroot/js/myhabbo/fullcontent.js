@@ -628,7 +628,7 @@ var CurrentRoomEvents = {
                 }
                 var B = $(D).readAttribute("roomid");
                 if (B) {
-                    HabboClient.roomForward(habboReqPath + "/client?forwardId=2&roomId=" + B, B, "private")
+                    roomForward(habboReqPath + "/client?room=" + B)
                 }
             })
         })
