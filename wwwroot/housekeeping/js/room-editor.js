@@ -74,10 +74,44 @@
     function has(i, what) { return (',' + i.behaviour + ',').indexOf(',' + what + ',') >= 0; }
     function isExtra(i) { return has(i, 'extra_parameter'); }
     function isUnseen(i) { return has(i, 'invisible') || has(i, 'private_furniture') || i.sprite.indexOf('queue_tile2') >= 0; }
+    function pieceIn(i) { return kit.pieces[i.sprite.toLowerCase()]; }
+    /** The way its mirror image faces: 4 for 2, 0 for 6 (and back). */
+    function across(r) { return (((6 - r) % 8) + 8) % 8; }
     function lookOf(i) { // its layers, back to front; null when the hotel draws nothing for it
-        var p = !isUnseen(i) && Math.abs(i.z) <= 100 && kit.pieces[i.sprite.toLowerCase()];
-        var n = p ? p.look[isExtra(i) ? 'w' + i.rotation : String(((i.rotation % 8) + 8) % 8)] : undefined;
-        return n === undefined ? null : p.looks[n];
+        var p = !isUnseen(i) && Math.abs(i.z) <= 100 && pieceIn(i);
+        return p ? isExtra(i) ? p.looks[p.look['w' + i.rotation]] || null : drawn(p, i.rotation, has(i, 'mirrored')) : null;
+    }
+    /** What a piece looks like turned to r. Mirrored: its picture for the way across, turned over in its tile, as the client
+     *  does with the pieces Odin sends as mirrored (Room Public Furni Class). */
+    function drawn(p, r, mirrored) {
+        var n = p.look[mirrored ? across(r) : ((r % 8) + 8) % 8];
+        if (n === undefined) return null;
+        if (!mirrored) return p.looks[n];
+        p.over = p.over || {};
+        return p.over[n] || (p.over[n] = p.looks[n].map(function (l) {
+            var c = document.createElement('canvas'), g = c.getContext('2d');
+            c.width = l.width; c.height = l.height;
+            g.translate(l.width, 0); g.scale(-1, 1); g.drawImage(l.image, 0, 0);
+            return Object.assign({}, l, { x: kit.zoom - l.x - l.width, image: c });
+        }));
+    }
+    /** Whether the picture for r is the same turned over (a round table). */
+    function even(p, r) {
+        var n = p.look[((r % 8) + 8) % 8];
+        p.even = p.even || {};
+        if (n === undefined || n in p.even) return n === undefined || p.even[n];
+        var a = p.looks[n], b = drawn(p, across(r), true);
+        return p.even[n] = a.every(function (l, k) {
+            var one = pixels(l.image), two = pixels(b[k].image);
+            return l.x === b[k].x && one.every(function (v, at) { return v === two[at]; });
+        });
+    }
+    function pixels(image) {
+        if (image.pixels) return image.pixels;
+        var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+        c.width = image.width; c.height = image.height;
+        g.drawImage(image, 0, 0);
+        return image.pixels = g.getImageData(0, 0, c.width, c.height).data;
     }
     function kindOf(i) { return has(i, 'can_sit_on_top') ? 'seat' : has(i, 'can_lay_on_top') ? 'bed' : has(i, 'can_stand_on_top') ? 'walk' : 'solid'; }
     var KINDS = { solid: 'blocks the way', seat: 'a seat', walk: 'can be walked on', bed: 'a bed' };
@@ -95,28 +129,63 @@
         for (var x = i.x; x < i.x + w; x++) for (var y = i.y; y < i.y + l; y++) out.push({ x: x, y: y });
         return out;
     }
-    /** The rotations it can be turned through: the ones it has pictures for; a seat also turns whoever sits on it. */
-    function turns(i) {
-        var p = kit.pieces[i.sprite.toLowerCase()];
-        if (p && isExtra(i)) return p.widths;
-        if (p && p.directions.length > 1) return p.directions;
-        return kindOf(i) === 'seat' || (i.length !== i.width) ? [0, 2, 4, 6] : p ? p.directions : [0];
+    /** The ways it can be turned: { r, m }, m = drawn mirrored. Its own pictures, and their mirror images where it has no
+     *  picture of its own. Never a way the hotel would show nothing for. */
+    function facings(i) {
+        var p = pieceIn(i), seat = kindOf(i) === 'seat', out = [];
+        var way = function (r, m) { return { r: r, m: !!m }; };
+        if (isUnseen(i) || !p) return (seat ? [0, 2, 4, 6] : i.length === i.width ? [] : [0, 2]).map(function (r) { return way(r); });
+        if (isExtra(i)) return p.widths.map(function (r) { return way(r); });
+        var own = p.directions;
+        if (own.length > 1) {
+            for (var r = 0; r < 8; r++) {
+                if (own.indexOf(r) >= 0) out.push(way(r));
+                else if (own.indexOf(across(r)) >= 0 && !even(p, across(r))) out.push(way(r, true));
+            }
+            return out;
+        }
+        if (!own.length) return [];
+        // one picture. Drawn for direction 0 it may be meant for any way: then it's the one it stands in now.
+        var base = own[0] || (has(i, 'mirrored') ? across(i.rotation) : ((i.rotation % 8) + 8) % 8);
+        if (!even(p, base)) return [way(base), way(across(base), true)].sort(function (a, b) { return a.r - b.r; });
+        if (!seat) return [way(base)];
+        return [0, 2, 4, 6].map(function (r) { return way(r, p.look[r] === undefined); });
     }
-    function turned(i, by) {
-        var list = turns(i), at = list.indexOf(i.rotation);
-        return list.length ? list[(at < 0 ? 0 : at + (by || 1) + list.length) % list.length] : i.rotation;
+    function isWay(i, w) { return w.r === i.rotation && w.m === has(i, 'mirrored'); }
+    function setWay(i, w) {
+        i.rotation = w.r;
+        if (w.m === has(i, 'mirrored')) return;
+        var tokens = i.behaviour.split(',').filter(function (t) { return t && t !== 'mirrored'; });
+        i.behaviour = (w.m ? tokens.concat('mirrored') : tokens).join(',');
+    }
+    /** Whether turning it matters though it may look the same: which way Habbos sit, which tiles it covers, how wide it is. */
+    function countsAnyway(i) { return isUnseen(i) || isExtra(i) || kindOf(i) === 'seat' || i.length !== i.width; }
+    /** Turns it on to the next way that looks different; false when there's none. */
+    function turn(i) {
+        var list = facings(i), p = pieceIn(i), now = lookOf(i), at = list.findIndex(function (w) { return isWay(i, w); });
+        // standing in a way it has no picture for, it goes on from there
+        var next = at < 0 ? list.filter(function (w) { return w.r > i.rotation; }).concat(list) : list.slice(at + 1).concat(list.slice(0, at));
+        var to = next.find(function (w) { return !now || (at >= 0 && countsAnyway(i)) || isExtra(i) || drawn(p, w.r, w.m) !== now; });
+        if (to) setWay(i, to);
+        return !!to;
     }
     /** A new piece of this sprite: as the ones in the room usually are, else as in other rooms, else a guess by its name. */
     function newPiece(sprite, behaviour) {
         var name = sprite.toLowerCase(), p = kit.pieces[name], usual = room.usual[name];
         if (!usual) usual = { behaviour: behaviour || (/chair|sofa|seat|bench|stool|tuoli|penkki/.test(name) ? 'can_sit_on_top' : 'solid'), length: 1, width: 1 };
         if (usual.top === undefined) usual.top = /can_sit/.test(usual.behaviour) ? 1 : 0.001;
-        var extra = !!p && !p.directions.length && p.widths.length > 0, tokens = usual.behaviour.split(',').filter(function (t) { return t && t !== 'extra_parameter' && (behaviour || t !== 'invisible'); });
+        var extra = !!p && !p.directions.length && p.widths.length > 0, tokens = usual.behaviour.split(',').filter(function (t) { return t && t !== 'extra_parameter' && t !== 'mirrored' && (behaviour || t !== 'invisible'); });
         if (extra) tokens.push('extra_parameter');
         var i = { uid: 0, id: 0, sprite: p ? p.sprite : sprite, x: 0, y: 0, z: 0, rotation: 0, top: usual.top, length: usual.length, width: usual.width, behaviour: tokens.join(','), locked: null };
-        var seen = {}, best = null;
-        now.items.forEach(function (o) { if (o.sprite.toLowerCase() === name) { seen[o.rotation] = (seen[o.rotation] || 0) + 1; if (best === null || seen[o.rotation] > seen[best]) best = o.rotation; } });
-        i.rotation = best !== null ? best : extra ? p.widths[0] : p && p.directions.length ? (p.directions.indexOf(2) >= 0 ? 2 : p.directions[0]) : 0;
+        var seen = {}, best = null, own = p ? extra ? p.widths : p.directions : [];
+        now.items.forEach(function (o) {
+            if (o.sprite.toLowerCase() !== name || has(o, 'mirrored') || isExtra(o) !== extra || (p && p.look[(extra ? 'w' : '') + o.rotation] === undefined)) return;
+            seen[o.rotation] = (seen[o.rotation] || 0) + 1;
+            if (best === null || seen[o.rotation] > seen[best]) best = o.rotation;
+        });
+        // as in other rooms, when this room's files have a picture for it too (one drawn for 0 is the client's for any way)
+        if (best === null && usual.rotation !== undefined && (own.indexOf(usual.rotation) >= 0 || (own.length === 1 && own[0] === 0 && !extra))) best = usual.rotation;
+        i.rotation = best !== null ? best : own.indexOf(2) >= 0 && !extra ? 2 : own.length ? own[0] : 0;
         return i;
     }
     function selection() { return now.items.filter(function (i) { return picked.has(i.uid); }); }
@@ -344,15 +413,7 @@
     function solidAt(t, p) { // the picture's own pixel, as the hotel goes by it
         var x = Math.floor(p.x) - t.x, y = Math.floor(p.y) - t.y;
         if (t.add || x < 0 || y < 0 || x >= t.w || y >= t.h) return false;
-        var i = t.image;
-        if (!i.pixels) {
-            var c = document.createElement('canvas');
-            c.width = i.naturalWidth; c.height = i.naturalHeight;
-            var g = c.getContext('2d', { willReadFrequently: true });
-            g.drawImage(i, 0, 0);
-            i.pixels = g.getImageData(0, 0, c.width, c.height).data;
-        }
-        return i.pixels[(((t.sy || 0) + y) * i.naturalWidth + (t.sx || 0) + x) * 4 + 3] > 40;
+        return pixels(t.image)[(((t.sy || 0) + y) * t.image.width + (t.sx || 0) + x) * 4 + 3] > 40;
     }
     /** The pieces at a point, front to back; the ones nobody sees by their tiles, when they are shown. */
     function piecesAt(p) {
@@ -524,6 +585,7 @@
                     }
                     if (hand && hand.sprite.toLowerCase() === e.sprite.toLowerCase()) return drop();
                     hand = newPiece(e.sprite, e.behaviour);
+                    $('re-search').blur(); // so R turns the piece
                     if (e.behaviour) { hand.behaviour = e.behaviour; hand.length = hand.width = 1; hand.top = /sit/.test(e.behaviour) ? 1 : 0.001; }
                     picked.clear();
                     wrap.classList.add('draw');
@@ -551,14 +613,38 @@
         $('re-hint').textContent = hand ? 'Click where ' + hand.sprite + ' goes. R turns it, Shift-click places several, Esc puts it away.'
             : 'Pick a piece on the left to add it. Drag a piece to move it, Shift-click or drag a box to select several.';
     }
+    var FACES = ['right and up', 'right', 'right and down', 'down', 'left and down', 'left', 'left and up', 'up'];
+    function turnButton(list) {
+        var can = list.some(function (i) { return turn(Object.assign({}, i)); });
+        return '<button type="button" data-do="turn" title="R"' + (can ? '' : ' disabled') + '>↻ Turn</button>';
+    }
+    /** Why turning it does nothing, or nothing you see. */
+    function turnNote(i) {
+        var p = pieceIn(i);
+        if (!p || isUnseen(i) || isExtra(i) || !p.directions.length) return '';
+        var picture = function (w) { var from = w.m ? across(w.r) : w.r; return w.m && !even(p, from) ? -1 : p.look[from]; };
+        if (facings(i).some(function (w, n, list) { return picture(w) !== picture(list[0]); })) return '';
+        return '<p class="be-hint">It looks the same from every side' + (kindOf(i) === 'seat' ? ': turning it changes which way Habbos sit' : countsAnyway(i) ? ': turning it changes the tiles it covers' : ', so there\'s nothing to turn') + '.</p>';
+    }
+    /** The field with the ways it can face; a piece whose width is its rotation has its widths here. */
+    function wayField(i) {
+        var list = facings(i), p = pieceIn(i), extra = isExtra(i), seat = kindOf(i) === 'seat', one = !!p && !isUnseen(i) && !extra && p.directions.length === 1;
+        if (!list.some(function (w) { return isWay(i, w); })) list = [{ r: i.rotation, m: has(i, 'mirrored') }].concat(list);
+        // a seat with one picture: which way Habbos sit on it is the hotel's to say
+        if (seat && one) [0, 2, 4, 6].forEach(function (r) { if (p.look[r] !== undefined && !list.some(function (w) { return w.r === r && !w.m; })) list.push({ r: r, m: false, plain: true }); });
+        if (list.length < 2) return '';
+        var words = seat || !one || p.directions[0] > 0; // one picture drawn for 0 says nothing about a side
+        var text = function (w) { return extra ? String(w.r) : words ? FACES[((w.r % 8) + 8) % 8] + (w.plain ? ', the picture as it is' : '') : w.m ? 'mirrored' : 'as it is drawn'; };
+        return '<span>' + (extra ? 'Width' : seat ? 'Habbos face' : words ? 'Faces' : 'Turned') + '</span><select data-set="way">' + list.map(function (w) { return '<option value="' + w.r + (w.m ? 'm' : '') + '"' + (isWay(i, w) ? ' selected' : '') + '>' + text(w) + '</option>'; }).join('') + '</select>';
+    }
     function panel() {
         all('#re-modes button', function (b) { b.classList.toggle('on', b.getAttribute('data-mode') === mode); });
         if (mode === 'bots') return botPanel();
         var list = selection(), box = $('re-picked');
-        if (hand) { box.innerHTML = '<h3>' + esc(hand.sprite) + '</h3><p class="be-hint">In your hand: ' + esc(KINDS[kindOf(hand)]) + '.</p>'; return; }
+        if (hand) { box.innerHTML = '<h3>' + esc(hand.sprite) + '</h3><p class="be-hint">In your hand: ' + esc(KINDS[kindOf(hand)]) + '.</p><div class="re-row">' + turnButton([hand]) + '<button type="button" data-do="drop" title="Esc">Put it away</button></div>' + turnNote(hand); return; }
         if (!list.length) { box.innerHTML = '<p class="be-hint">Click a piece in the room to turn, copy or remove it, or to see what it is.</p>'; return; }
         var locked = list.filter(function (i) { return i.locked; }), one = list.length === 1 && list[0];
-        var buttons = locked.length ? '' : '<div class="re-row"><button type="button" data-do="turn" title="R">↻ Turn</button><button type="button" data-do="copy" title="Ctrl or ⌘ + D">⧉ Copy</button><button type="button" data-do="remove" class="re-remove" title="Delete">✕ Remove</button></div>';
+        var buttons = locked.length ? '' : '<div class="re-row">' + turnButton(list) + '<button type="button" data-do="copy" title="Ctrl or ⌘ + D">⧉ Copy</button><button type="button" data-do="remove" class="re-remove" title="Delete">✕ Remove</button></div>';
         if (!one) {
             var seen = {};
             list.forEach(function (i) { seen[i.sprite] = (seen[i.sprite] || 0) + 1; });
@@ -568,13 +654,11 @@
         }
         var html = '<h3>' + esc(one.sprite) + '</h3>';
         if (one.locked) { box.innerHTML = html + '<div class="re-lock">🔒 ' + esc(one.locked) + '.</div><p class="be-hint">On ' + one.x + ',' + one.y + ', ' + esc(KINDS[kindOf(one)]) + '.</p>'; return; }
-        var extra = isExtra(one), p = kit.pieces[one.sprite.toLowerCase()], ways8 = extra ? (p ? p.widths : [one.rotation]) : [0, 1, 2, 3, 4, 5, 6, 7];
-        if (ways8.indexOf(one.rotation) < 0) ways8 = ways8.concat(one.rotation);
         var kind = kindOf(one);
-        box.innerHTML = html + (isUnseen(one) ? '<p class="be-hint">Nobody sees this piece; it only ' + (kind === 'seat' ? 'lets Habbos sit here' : kind === 'walk' ? 'marks the tile' : 'blocks the way') + '.</p>' : lookOf(one) ? '' : '<p class="be-hint">The room\'s files have no picture of this piece, so the hotel shows nothing here.</p>') + buttons +
+        box.innerHTML = html + (isUnseen(one) ? '<p class="be-hint">Nobody sees this piece; it only ' + (kind === 'seat' ? 'lets Habbos sit here' : kind === 'walk' ? 'marks the tile' : 'blocks the way') + '.</p>' : lookOf(one) ? '' : '<p class="be-hint">The room\'s files have no picture of this piece, so the hotel shows nothing here.</p>') + buttons + turnNote(one) +
             '<div class="re-fields"><span>Tile</span><span>' + one.x + ',' + one.y + '</span>' +
             '<span>Height</span><span><input type="number" data-set="z" step="1" min="-10" max="100" value="' + one.z + '"></span>' +
-            '<span>' + (extra ? 'Width' : 'Turned') + '</span><select data-set="rotation">' + ways8.map(function (r) { return '<option value="' + r + '"' + (r === one.rotation ? ' selected' : '') + '>' + r + (!extra && p && p.directions.length > 1 && p.directions.indexOf(r) < 0 ? ' (no picture of its own)' : '') + '</option>'; }).join('') + '</select>' +
+            wayField(one) +
             '<span>It is</span><select data-set="kind">' + ['solid', 'seat', 'walk'].concat(kind === 'bed' ? 'bed' : []).map(function (k) { return '<option value="' + k + '"' + (k === kind ? ' selected' : '') + '>' + KINDS[k] + '</option>'; }).join('') + '</select>' +
             (kind === 'seat' || kind === 'bed' ? '<span>Seat height</span><span><input type="number" data-set="top" step="0.1" min="0" max="20" value="' + one.top + '"></span>' : '') +
             '<span>Covers</span><span><input type="number" data-set="length" min="1" max="30" value="' + one.length + '"> × <input type="number" data-set="width" min="1" max="30" value="' + one.width + '"></span></div>';
@@ -582,6 +666,7 @@
     $('re-picked').addEventListener('change', function (e) {
         var set = e.target.getAttribute('data-set'), one = selection()[0], v = +e.target.value;
         if (!set || !one || one.locked) return;
+        if (set === 'way') { change(function () { setWay(one, { r: parseInt(e.target.value, 10), m: /m$/.test(e.target.value) }); }); return; }
         if (set !== 'kind' && (e.target.value === '' || !isFinite(v) || !e.target.checkValidity())) { panel(); return toast('That number doesn\'t fit there', true); }
         change(function () { if (set === 'kind') setKind(one, e.target.value); else one[set] = v; });
     });
@@ -590,12 +675,13 @@
         if (b) act(b.getAttribute('data-do'));
     });
     function act(what) {
-        if (hand && what === 'turn') { hand.rotation = turned(hand); return draw(); }
+        if (hand && what === 'drop') return drop();
+        if (hand && what === 'turn') { if (!turn(hand)) toast(hand.sprite + ' looks the same from every side'); panel(); return draw(); }
         var list = selection();
         if (!list.length) return;
         if (list.some(function (i) { return i.locked; })) return toast('Locked pieces can\'t be changed', true);
         if (what === 'remove') change(function () { now.items = now.items.filter(function (i) { return !picked.has(i.uid); }); });
-        if (what === 'turn') { if (!change(function () { list.forEach(function (i) { i.rotation = turned(i); }); })) toast('It has only one picture: it can\'t be turned'); }
+        if (what === 'turn') { if (!change(function () { list.forEach(turn); })) toast(list.length > 1 ? 'These look the same from every side' : list[0].sprite + ' looks the same from every side'); }
         if (what === 'copy') {
             if (list.length === 1) { // one piece goes into the hand
                 hand = Object.assign({}, list[0], { uid: 0, id: 0 });
