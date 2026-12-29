@@ -37,12 +37,18 @@
     // switch it for one session (kept across the size toggle and reloads).
     var depthQuery = Context.Request.Query["depth"].ToString();
     var roomDepth = depthQuery == "1" || (depthQuery != "0" && string.Equals(web["roomDepth"], "true", StringComparison.OrdinalIgnoreCase));
+    // The client fills the browser window (DirPlayer's swStretchStyle=stage; the client's own side is client.fluid=1, which
+    // "Fluid Client Class" in hh_room_pubfurni.cct looks for). On with keplercms:webclient:fluid = true; ?fluid=1 / ?fluid=0
+    // switch it for one session. The page needs WebGL 2 for it and keeps the fixed size without.
+    var fluidQuery = Context.Request.Query["fluid"].ToString();
+    var fluid = fluidQuery == "1" || (fluidQuery != "0" && string.Equals(web["fluid"], "true", StringComparison.OrdinalIgnoreCase));
     string ClientUrl(bool big)
     {
         var query = new List<string>();
         if (forward != null) query.Add($"room={ViewData["room"]}");
         if (big) query.Add("large=1");
         if (depthQuery == "1" || depthQuery == "0") query.Add($"depth={depthQuery}");
+        if (fluidQuery == "1" || fluidQuery == "0") query.Add($"fluid={fluidQuery}");
         return "/client/web" + (query.Count > 0 ? "?" + string.Join("&", query) : "");
     }
 }
@@ -60,6 +66,13 @@
            zero instead, so the client starts at the left edge and the page scrolls right. *@
         #client-stage { display: flex; }
         #client-stage > * { margin-left: auto; margin-right: auto; }
+        @* The window-filling client: the page is the top bar and the stage. It scrolls only when
+           the window is smaller than the client's own 720x540. *@
+        body#client.is-fluid { overflow: auto; display: flex; flex-direction: column; height: 100vh; }
+        body#client.is-fluid #client-stage { flex: 1 0 auto; }
+        body#client.is-fluid #client-topbar { width: 100%; position: relative; }
+        body#client.is-fluid #client-topbar .habbocount { position: absolute; left: 50%; margin-left: -130px; }
+        body#client.is-fluid #client-topbar .logout { float: right; }
         #client-topbar .logout a.webclient-size { text-transform: none; padding-right: 10px; }
     </style>
 
@@ -104,6 +117,20 @@
                 { host: @Json.Serialize(host), port: @musPort, proxyUrl: @Json.Serialize(musSocket) }
             ]
         });
+        // The client that fills the window: the embed gets the window's size (less the top bar's) before DirPlayer reads it,
+        // DirPlayer follows the window from then on, and the client keeps its bars at the edges (client.fluid).
+        function makeFluid(topbar) {
+            try { if (!document.createElement('canvas').getContext('webgl2')) { return false; } } catch (e) { return false; }
+            var embed = document.querySelector('#client-stage embed');
+            document.body.className += ' is-fluid';
+            embed.setAttribute('width', 'max(720px, 100vw)');
+            embed.setAttribute('height', 'max(540px, calc(100vh - ' + (topbar ? topbar.offsetHeight : 0) + 'px))');
+            embed.setAttribute('swStretchStyle', 'stage');
+            embed.setAttribute('swStretchHAlign', 'center');
+            embed.setAttribute('swStretchVAlign', 'center');
+            embed.setAttribute('sw9', 'client.fluid=1');
+            return true;
+        }
         // The site opens the client in a popup (habbo.js _openHabboWindow), and a script-opened window may be
         // resized. Fit it to the client, so switching between the normal and the large client ("Stor klient")
         // needs no manual resize. In a normal tab browsers ignore resizeBy/moveTo, so this does nothing there.
@@ -126,7 +153,7 @@
             // The client only goes 2x when the screen fits 1440x1080, so don't offer it otherwise.
             var bigLink = document.getElementById('webclient-large');
             if (bigLink && (screen.width < 1440 || screen.height < 1080)) { bigLink.style.display = 'none'; }
-            fitWindowToClient(topbar);
+            if (!(@(fluid ? "true" : "false") && makeFluid(topbar))) { fitWindowToClient(topbar); }
             // Without WebAssembly (an old browser), or when DirPlayer didn't load, say so instead of a black screen.
             var unavailable = function () {
                 document.getElementById('client-stage').style.display = 'none';
