@@ -32,7 +32,8 @@ namespace KeplerCMS.Data.Models
         [Column("label")]
         public string Label { get; set; }
 
+        /// <summary>The furni in it; empty for a reward that is only a badge.</summary>
         [NotMapped]
-        public List<ItemsDefinitions> ItemsDefinitions { get; set; }
+        public List<ItemsDefinitions> ItemsDefinitions { get; set; } = new();
     }
 }
