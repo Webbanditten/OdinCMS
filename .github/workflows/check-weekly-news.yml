@@ -1,0 +1,26 @@
+# Every Saturday: fails when the site has no article from the last week. Each Friday's campaign brings one, so a week without
+# means it did not start, or that the year's campaigns have run out. GitHub e-mails a failed run, so at most one mail a week.
+name: Check this week's article
+
+on:
+  schedule:
+    - cron: '23 8 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # GitHub turns scheduled jobs off in a public repository after 60 days without a commit; turning them on again starts that over
+      - run: |
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/check-pages.yml/enable"
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/check-weekly-news.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: python3 tools/check_pages.py --weekly-news-from 2027-01-09

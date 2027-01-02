@@ -4,8 +4,8 @@
 
 
 @{
-    // One door per present: a reward that is only a badge (such as New Year's) has none.
-    var december = await RewardService.GetRewardsBetweenDates(new DateTime(DateTime.Now.Year,12,1,00,00,00), new DateTime(DateTime.Now.Year,12,31,23,59,59));
+    // 1-25 December: the picture has 25 doors. One door per present: a reward that is only a badge (such as New Year's) has none.
+    var december = await RewardService.GetRewardsBetweenDates(new DateTime(DateTime.Now.Year,12,1,00,00,00), new DateTime(DateTime.Now.Year,12,25,23,59,59));
     var rewards = december.Where(r => r.ItemsDefinitions.Count > 0).ToList();
 }
 
