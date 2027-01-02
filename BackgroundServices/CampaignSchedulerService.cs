@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using KeplerCMS.Services.Interfaces;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -12,14 +13,17 @@ namespace KeplerCMS.BackgroundServices
     {
         private readonly IServiceProvider _serviceProvider;
         private readonly ILogger<CampaignSchedulerService> _logger;
-        private readonly TimeSpan _checkInterval = TimeSpan.FromSeconds(60);
+        /// <summary>Every minute; keplercms:campaignCheckSeconds makes it faster, to rehearse a plan locally.</summary>
+        private readonly TimeSpan _checkInterval;
 
         public CampaignSchedulerService(
             IServiceProvider serviceProvider,
-            ILogger<CampaignSchedulerService> logger)
+            ILogger<CampaignSchedulerService> logger,
+            IConfiguration configuration)
         {
             _serviceProvider = serviceProvider;
             _logger = logger;
+            _checkInterval = TimeSpan.FromSeconds(Math.Max(1, configuration.GetValue("keplercms:campaignCheckSeconds", 60)));
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
