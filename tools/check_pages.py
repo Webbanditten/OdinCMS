@@ -4,11 +4,15 @@
     python3 tools/check_pages.py                                  the live site
     python3 tools/check_pages.py http://localhost:5080            a local one
     python3 tools/check_pages.py http://localhost:5080 --cookie "name=value"     as a logged-in Habbo
+    python3 tools/check_pages.py --weekly-news-from 2027-01-09    also fails when the newest article is 8 days old or more
+
+The last one watches the year's campaigns: each Friday's brings an article, so a week without one means it did not start
+(or that the campaigns have run out and the next year has to be filled in).
 
 It starts at the front page and follows the site's own links two steps, so new pages are included by themselves.
 It only reads. Exit code 1 when something is wrong.
 """
-import argparse, concurrent.futures, html, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, concurrent.futures, datetime, html, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 START = ['/home', '/community', '/news', '/credits', '/help', '/hotel', '/xmas', '/register', '/account', '/iot/go']
 SKIP = re.compile(r'^/(client|account/log|api|housekeeping|habbo-imaging|images|c_images|web-gallery|ads|error|error-report|hotel/download)\b'
@@ -44,6 +48,7 @@ def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     options.add_argument('base', nargs='?', default='https://habbo-danmark.com')
     options.add_argument('--cookie')
+    options.add_argument('--weekly-news-from', type=datetime.date.fromisoformat)
     options = options.parse_args()
     base = options.base.rstrip('/')
     seen, wrong, turn = {}, [], list(START)
@@ -57,6 +62,10 @@ def main():
                 wrong += [f'{path}: {part} is left out, it fails' for part in MARK.findall(page if status else '')]
                 if status: found += links(base, page)
             turn = found
+    if options.weekly_news_from and options.weekly_news_from <= datetime.date.today():
+        dates = [datetime.date(int(y), int(m), int(d)) for d, m, y in re.findall(r'\[(\d\d)-(\d\d)-(\d{4})\]', fetch(base, '/news', options.cookie)[1])]
+        if not dates: wrong.append('/news: no dated article found')
+        elif (datetime.date.today() - max(dates)).days >= 8: wrong.append(f'/news: the newest article is from {max(dates)}. Did this week\'s campaign start?')
     missing = [p for p, s in seen.items() if s == 404 and p not in START]
     print(f'{base}: {len(seen)} pages opened, {len(wrong)} problems')
     for line in wrong: print('  ' + line)
